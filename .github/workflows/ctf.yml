@@ -1,0 +1,40 @@
+name: Check a flag
+on:
+  issues:
+    types: [opened, edited]
+permissions:
+  contents: write
+  issues: write
+jobs:
+  check:
+    if: startsWith(github.event.issue.title, '[flag]') && github.event.issue.state == 'open'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      # Issue text is untrusted: it only reaches the script as environment variables
+      - env:
+          CTF_FLAG: ${{ secrets.CTF_FLAG }}
+          LOGIN: ${{ github.event.issue.user.login }}
+          BODY: ${{ github.event.issue.body }}
+          ISSUE: ${{ github.event.issue.number }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for try in 1 2 3 4 5; do
+            git fetch -q origin main && git reset -q --hard origin/main
+            result=$(python3 ctf.py)
+            [ "$result" = new ] || break
+            git commit -qam "Hall of fame: $LOGIN"
+            if git push -q origin HEAD:main; then result=saved; break; fi
+            sleep $((try * 2))
+          done
+          case "$result" in
+            saved)   gh issue comment "$ISSUE" --body "Correct! You are now in the hall of fame."; gh issue close "$ISSUE" ;;
+            already) gh issue comment "$ISSUE" --body "Correct, and you were already in the hall of fame."; gh issue close "$ISSUE" ;;
+            wrong)   gh issue comment "$ISSUE" --body "That proof doesn't match. Check that there is no line break in the hashed text and that your username is in lowercase, then edit the issue." ;;
+            *)       echo "Could not save the result"; exit 1 ;;
+          esac

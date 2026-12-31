@@ -1,0 +1,31 @@
+name: Update the window
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [room.py, eggs.py, .github/workflows/room.yml]
+permissions:
+  contents: write
+concurrency: room
+jobs:
+  draw:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 room.py /tmp/room.svg
+        env:
+          LAT: ${{ secrets.LAT }}
+          LON: ${{ secrets.LON }}
+      # One commit on its own branch, replaced each time, so main stays clean
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan output
+          git rm -rfq .
+          cp /tmp/room.svg room.svg
+          git add room.svg
+          git commit -qm "Update room.svg"
+          git push -f origin output

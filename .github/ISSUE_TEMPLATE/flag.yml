@@ -1,0 +1,17 @@
+name: I found the flag
+description: Submit your proof for the CTF hidden in the profile
+title: "[flag] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public, so **don't paste the flag**. Send a proof tied to your username (in lowercase):
+
+        `printf '%s' 'THE_FLAG:your-username' | sha256sum`
+  - type: input
+    id: proof
+    attributes:
+      label: Proof
+      placeholder: 64 hexadecimal characters
+    validations:
+      required: true
